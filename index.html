@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ne Yesem?</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:'Fredoka',system-ui,sans-serif;color:#fff;
+ background:linear-gradient(120deg,#0f3d3e,#1b5e63,#5b2a86,#0f3d3e);background-size:300% 300%;animation:bg 20s ease infinite;overflow-x:hidden}
+@keyframes bg{50%{background-position:100% 50%}}
+#float{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#float span{position:absolute;bottom:-60px;font-size:2rem;opacity:.25;animation:up linear infinite}
+@keyframes up{to{transform:translateY(-115vh) rotate(360deg)}}
+main{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:36px 18px 60px}
+h1{font-size:clamp(2.4rem,9vw,4rem);margin:0;font-weight:700;letter-spacing:-.02em}
+.sub{margin:4px 0 22px;opacity:.85}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{font:inherit;padding:8px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer}
+.chip[aria-pressed=true]{background:#ffd23f;color:#2b1d00;border-color:#ffd23f;font-weight:600}
+.roll{font:inherit;font-size:1.3rem;font-weight:700;padding:16px 30px;border:0;border-radius:16px;background:#ffd23f;color:#2b1d00;cursor:pointer;box-shadow:0 6px 0 #c9a21a}
+.roll:active{transform:translateY(4px);box-shadow:0 2px 0 #c9a21a}
+.chip:focus-visible,.roll:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.card{margin-top:26px;background:rgba(10,20,30,.55);backdrop-filter:blur(6px);border-radius:22px;overflow:hidden}
+.card img{width:100%;display:block;max-height:340px;object-fit:cover}
+.body{padding:20px}
+.card h2{margin:0 0 4px;font-size:1.8rem}
+.meta{opacity:.8;margin:0 0 14px}
+h3{margin:18px 0 8px}
+ul{columns:2;padding-left:18px;margin:0}
+li{margin-bottom:4px;break-inside:avoid}
+.steps{white-space:pre-line;line-height:1.55;max-width:62ch}
+a{color:#ffd23f}
+.msg{margin-top:26px;opacity:.9}
+.spin{animation:s .6s linear infinite;display:inline-block}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (max-width:480px){ul{columns:1}}
+@media (prefers-reduced-motion:reduce){body,#float span,.spin{animation:none}}
+</style>
+</head>
+<body>
+<div id="float" aria-hidden="true"></div>
+<main>
+  <h1>Ne yesem? 🍽️</h1>
+  <p class="sub">Karar vermek zor. Zarı at, sana bir yemek seçelim.</p>
+  <div class="chips" id="chips" role="group" aria-label="Yemek türü"></div>
+  <button class="roll" id="roll">🎲 Zarı at</button>
+  <div id="out" class="msg">Bir tür seç ve zarı at.</div>
+</main>
+<script>
+const cats=[
+ {n:'Hepsi',q:null},
+ {n:'Türk mutfağı',q:'a=Turkish'},
+ {n:'Tavuk',q:'c=Chicken'},
+ {n:'Vejetaryen',q:'c=Vegetarian'},
+ {n:'Tatlı',q:'c=Dessert'},
+ {n:'Deniz ürünü',q:'c=Seafood'}
+];
+let cur=cats[0];
+const chips=document.getElementById('chips'),out=document.getElementById('out'),roll=document.getElementById('roll');
+const API='https://www.themealdb.com/api/json/v1/1/';
+cats.forEach((c,i)=>{
+  const b=document.createElement('button');b.className='chip';b.textContent=c.n;b.setAttribute('aria-pressed',i==0);
+  b.onclick=()=>{cur=c;[...chips.children].forEach(x=>x.setAttribute('aria-pressed',x===b));go();};
+  chips.appendChild(b);
+});
+// hareketli arka plan: yüzen yemek emojileri
+const fl=document.getElementById('float');
+'🍕🍔🍜🥗🍣🥘🍰🍓🥙🍝🌮🍳'.match(/./gu).forEach((e,i)=>{
+  const s=document.createElement('span');s.textContent=e;
+  s.style.left=(i*8.5+2)+'%';s.style.animationDuration=(14+i*2)+'s';s.style.animationDelay=(-i*3)+'s';
+  fl.appendChild(s);
+});
+async function pick(){
+  if(!cur.q){return (await (await fetch(API+'random.php')).json()).meals[0];}
+  const list=(await (await fetch(API+'filter.php?'+cur.q)).json()).meals;
+  const m=list[Math.floor(Math.random()*list.length)];
+  return (await (await fetch(API+'lookup.php?i='+m.idMeal)).json()).meals[0];
+}
+async function go(){
+  out.className='msg';out.innerHTML='<span class="spin">🎲</span> Zar atılıyor…';
+  try{
+    const m=await pick();
+    const ing=[];
+    for(let i=1;i<=20;i++){const a=m['strIngredient'+i];if(a&&a.trim())ing.push('<li>'+(m['strMeasure'+i]||'').trim()+' '+a+'</li>');}
+    out.className='card';
+    out.innerHTML='<img src="'+m.strMealThumb+'" alt="'+m.strMeal+'">'
+     +'<div class="body"><h2>'+m.strMeal+'</h2><p class="meta">'+m.strArea+' mutfağı · '+m.strCategory+'</p>'
+     +'<h3>Malzemeler</h3><ul>'+ing.join('')+'</ul>'
+     +'<h3>Yapılışı <small>(İngilizce)</small></h3><p class="steps">'+m.strInstructions+'</p>'
+     +'<p><a href="https://translate.google.com/?sl=en&tl=tr&text='+encodeURIComponent(m.strInstructions.slice(0,1500))+'" target="_blank" rel="noopener">Türkçeye çevir</a>'
+     +(m.strYoutube?' · <a href="'+m.strYoutube+'" target="_blank" rel="noopener">Videosunu izle</a>':'')+'</p></div>';
+  }catch(e){out.className='msg';out.textContent='Yemek getirilemedi ('+e.message+'). Dosyayı önizlemede değil, tarayıcıda ya da GitHub Pages üzerinden aç.';}
+}
+roll.onclick=go;
+</script>
+</body>
+</html>
